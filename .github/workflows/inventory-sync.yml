@@ -1,0 +1,34 @@
+name: Mineral inventory sync
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Write selected specimens to Supabase
+        type: boolean
+        default: false
+  schedule:
+    - cron: '23 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: mineral-inventory-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: github.event_name == 'workflow_dispatch' || vars.INVENTORY_AUTO_SYNC == 'true'
+    runs-on: ubuntu-latest
+    env:
+      GOOGLE_DRIVE_FILE_ID: ${{ vars.GOOGLE_DRIVE_FILE_ID }}
+      GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_SYNC_KEY: ${{ secrets.SUPABASE_SYNC_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r scripts/requirements-inventory.txt
+      - if: github.event_name == 'workflow_dispatch' && !inputs.apply
+        run: python scripts/sync_inventory.py
+      - if: github.event_name == 'schedule' || inputs.apply
+        run: python scripts/sync_inventory.py --apply
